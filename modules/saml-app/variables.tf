@@ -36,7 +36,7 @@ variable "app_settings" {
 
 variable "profile_mapping" {
   description = <<EOF
-  (Optional) A profile mapping from the default Okta user profile to this application's user profile. Defaults to `{}` (unmanaged). Existing attributes omitted from `attributes` are preserved unless `exclusive_attribute_management_enabled` is `true`. This is separate from SAML assertion attributes. `profile_mapping` block as defined below.
+  (Optional) A profile mapping from the default Okta user profile to this application's user profile. Defaults to `{}` (unmanaged). Existing attributes omitted from `attributes` are preserved unless `exclusive_attribute_management_enabled` is `true`. This is separate from SAML assertion attributes. Destroying this resource (including clearing previously configured attributes) removes all non-login mappings, even unmanaged ones, regardless of `exclusive_attribute_management_enabled`. `profile_mapping` block as defined below.
     (Optional) `exclusive_attribute_management_enabled` - Whether to remove attribute mappings that are not explicitly configured. Only applies when `attributes` is nonempty. Defaults to `false`.
     (Optional) `always_apply` - Whether to reapply the mappings to existing users after an update. Defaults to `false`. This uses a private Okta API and is ignored with OAuth 2.0 authentication.
     (Optional) `attributes` - A map of target app profile attributes to mapping configurations. Defaults to `{}`; an empty map leaves the profile mapping unmanaged. Target attributes must already exist in the app profile schema.

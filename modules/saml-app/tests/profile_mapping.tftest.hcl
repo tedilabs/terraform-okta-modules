@@ -14,6 +14,10 @@ mock_provider "okta" {
   }
 }
 
+mock_provider "okta" {
+  alias = "apply"
+}
+
 variables {
   name              = "test"
   preconfigured_app = "amazon_aws_sso"
@@ -31,8 +35,8 @@ run "leaves_profile_mapping_unmanaged_by_default" {
   }
 
   assert {
-    condition     = output.profile_mapping == var.profile_mapping
-    error_message = "An unmanaged profile mapping must return the input configuration with defaults applied."
+    condition     = output.profile_mapping == null
+    error_message = "An unmanaged profile mapping must return null."
   }
 }
 
@@ -64,8 +68,17 @@ run "maps_user_attributes_to_the_app" {
   }
 
   assert {
-    condition     = output.profile_mapping == var.profile_mapping
-    error_message = "The output must have the same structure and normalized values as the input, without internal IDs."
+    condition = output.profile_mapping == {
+      exclusive_attribute_management_enabled = okta_profile_mapping.this[0].delete_when_absent
+      always_apply                           = okta_profile_mapping.this[0].always_apply
+      attributes = tomap({
+        for attribute in okta_profile_mapping.this[0].mappings : attribute.id => {
+          expression = attribute.expression
+          apply_on   = attribute.push_status == "DONT_PUSH" ? "CREATE" : "CREATE_AND_UPDATE"
+        }
+      })
+    }
+    error_message = "The output must use actual resource attributes in the input structure, without internal IDs."
   }
 
   assert {
@@ -160,7 +173,7 @@ run "leaves_empty_attributes_unmanaged" {
   }
 
   assert {
-    condition     = length(okta_profile_mapping.this) == 0 && length(data.okta_user_profile_mapping_source.this) == 0 && output.profile_mapping == var.profile_mapping
+    condition     = length(okta_profile_mapping.this) == 0 && length(data.okta_user_profile_mapping_source.this) == 0 && output.profile_mapping == null
     error_message = "Empty attributes must not create a mapping or query its source, even with exclusive management and always_apply enabled."
   }
 }
@@ -173,7 +186,7 @@ run "defaults_empty_configuration" {
   }
 
   assert {
-    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == var.profile_mapping
+    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == null
     error_message = "An empty configuration must default to empty attributes and leave the mapping unmanaged."
   }
 }
@@ -186,7 +199,7 @@ run "defaults_explicit_null_configuration" {
   }
 
   assert {
-    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == var.profile_mapping
+    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == null
     error_message = "An explicit null must use the non-null variable default and leave the mapping unmanaged."
   }
 }
@@ -206,4 +219,39 @@ run "rejects_unknown_apply_on" {
   }
 
   expect_failures = [var.profile_mapping]
+}
+
+run "creates_mapping_before_removal" {
+  providers = {
+    okta = okta.apply
+  }
+
+  command = apply
+
+  variables {
+    profile_mapping = {
+      attributes = {
+        title = {
+          expression = "user.title"
+        }
+      }
+    }
+  }
+}
+
+run "allows_removing_managed_mapping" {
+  providers = {
+    okta = okta.apply
+  }
+
+  command = plan
+
+  variables {
+    profile_mapping = {}
+  }
+
+  assert {
+    condition     = length(okta_profile_mapping.this) == 0 && output.profile_mapping == null
+    error_message = "Clearing previously configured attributes must allow planning resource destruction."
+  }
 }

@@ -24,9 +24,4 @@ resource "okta_profile_mapping" "this" {
       push_status = mappings.value.apply_on == "CREATE" ? "DONT_PUSH" : "PUSH"
     }
   }
-
-  lifecycle {
-    # The provider deletes all non-login mappings, including unmanaged ones.
-    prevent_destroy = true
-  }
 }
