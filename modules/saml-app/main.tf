@@ -5,11 +5,6 @@ locals {
     module  = basename(path.module)
     name    = var.name
   }
-
-  profile_mapping_apply_on = {
-    "CREATE"            = "DONT_PUSH"
-    "CREATE_AND_UPDATE" = "PUSH"
-  }
 }
 
 

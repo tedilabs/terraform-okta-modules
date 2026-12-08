@@ -1,3 +1,11 @@
+locals {
+  profile_mapping_apply_on = {
+    "CREATE"            = "DONT_PUSH"
+    "CREATE_AND_UPDATE" = "PUSH"
+  }
+}
+
+
 ###################################################
 # Okta User to Application Profile Mapping
 ###################################################
