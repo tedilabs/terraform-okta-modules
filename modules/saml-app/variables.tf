@@ -40,13 +40,13 @@ variable "profile_mapping" {
     (Optional) `always_apply` - Whether to reapply the mappings to existing users after an update. Defaults to `false`. This uses a private Okta API and is ignored with OAuth 2.0 authentication.
     (Required) `attributes` - A nonempty map of target app profile attributes to mapping configurations. Target attributes must already exist in the app profile schema.
       (Required) `expression` - The Okta Expression Language expression for the attribute.
-      (Optional) `push_status` - When to apply the mapping. `PUSH` applies on user creation and update; `DONT_PUSH` applies only on creation. Defaults to `PUSH`.
+      (Optional) `apply_on` - When to apply the mapping. `PUSH` applies on user creation and update; `DONT_PUSH` applies only on creation. Defaults to `PUSH`.
   EOF
   type = object({
     always_apply = optional(bool, false)
     attributes = map(object({
-      expression  = string
-      push_status = optional(string, "PUSH")
+      expression = string
+      apply_on   = optional(string, "PUSH")
     }))
   })
   default  = null
@@ -59,9 +59,9 @@ variable "profile_mapping" {
   validation {
     condition = var.profile_mapping == null ? true : alltrue([
       for attribute in var.profile_mapping.attributes :
-      contains(["PUSH", "DONT_PUSH"], attribute.push_status)
+      contains(["PUSH", "DONT_PUSH"], attribute.apply_on)
     ])
-    error_message = "Valid value for `profile_mapping.attributes[*].push_status` is `PUSH` or `DONT_PUSH`."
+    error_message = "Valid value for `profile_mapping.attributes[*].apply_on` is `PUSH` or `DONT_PUSH`."
   }
 }
 

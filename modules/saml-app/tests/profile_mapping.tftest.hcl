@@ -46,8 +46,8 @@ run "maps_user_attributes_to_the_app" {
           expression = "user.title == null ? null : String.replace(user.title, \",\", \" -\")"
         }
         department = {
-          expression  = "user.department"
-          push_status = "DONT_PUSH"
+          expression = "user.department"
+          apply_on   = "DONT_PUSH"
         }
       }
     }
@@ -66,12 +66,12 @@ run "maps_user_attributes_to_the_app" {
   assert {
     condition = output.profile_mapping.attributes == {
       title = {
-        expression  = "user.title == null ? null : String.replace(user.title, \",\", \" -\")"
-        push_status = "PUSH"
+        expression = "user.title == null ? null : String.replace(user.title, \",\", \" -\")"
+        apply_on   = "PUSH"
       }
       department = {
-        expression  = "user.department"
-        push_status = "DONT_PUSH"
+        expression = "user.department"
+        apply_on   = "DONT_PUSH"
       }
     }
     error_message = "Attribute names, expressions, default PUSH, and explicit DONT_PUSH must be preserved."
@@ -115,15 +115,15 @@ run "rejects_empty_attributes" {
   expect_failures = [var.profile_mapping]
 }
 
-run "rejects_unknown_push_status" {
+run "rejects_unknown_apply_on" {
   command = plan
 
   variables {
     profile_mapping = {
       attributes = {
         title = {
-          expression  = "user.title"
-          push_status = "NOT_CONFIGURED"
+          expression = "user.title"
+          apply_on   = "NOT_CONFIGURED"
         }
       }
     }

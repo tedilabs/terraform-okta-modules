@@ -67,8 +67,8 @@ output "profile_mapping" {
       always_apply = mapping.always_apply
       attributes = {
         for attribute in mapping.mappings : attribute.id => {
-          expression  = attribute.expression
-          push_status = attribute.push_status
+          expression = attribute.expression
+          apply_on   = attribute.push_status
         }
       }
     }
