@@ -57,6 +57,11 @@ output "saml_metadata" {
   }
 }
 
+output "exclusive_attribute_management_enabled" {
+  description = "Whether to enable exclusive management for attributes of the application's profile mapping."
+  value       = var.exclusive_attribute_management_enabled
+}
+
 output "profile_mapping" {
   description = "The managed Okta user to application profile mapping, or null when unmanaged."
   value = one([

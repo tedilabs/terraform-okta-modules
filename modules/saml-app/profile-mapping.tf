@@ -12,7 +12,7 @@ resource "okta_profile_mapping" "this" {
   source_id = data.okta_user_profile_mapping_source.this[0].id
   target_id = okta_app_saml.this.id
 
-  delete_when_absent = false
+  delete_when_absent = var.exclusive_attribute_management_enabled
   always_apply       = var.profile_mapping.always_apply
 
   dynamic "mappings" {
