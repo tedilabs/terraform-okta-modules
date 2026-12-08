@@ -34,6 +34,35 @@ variable "app_settings" {
   nullable    = true
 }
 
+variable "profile_mapping" {
+  description = <<EOF
+  (Optional) A profile mapping from the default Okta user profile to this application's user profile. Defaults to `{}` (unmanaged). Existing attributes omitted from `attributes` are preserved unless `exclusive_attribute_management_enabled` is `true`. This is separate from SAML assertion attributes. Destroying this resource (including clearing previously configured attributes) removes all non-login mappings, even unmanaged ones, regardless of `exclusive_attribute_management_enabled`. `profile_mapping` block as defined below.
+    (Optional) `exclusive_attribute_management_enabled` - Whether to remove attribute mappings that are not explicitly configured. Only applies when `attributes` is nonempty. Defaults to `false`.
+    (Optional) `always_apply` - Whether to reapply the mappings to existing users after an update. Defaults to `false`. This uses a private Okta API and is ignored with OAuth 2.0 authentication.
+    (Optional) `attributes` - A map of target app profile attributes to mapping configurations. Defaults to `{}`; an empty map leaves the profile mapping unmanaged. Target attributes must already exist in the app profile schema.
+      (Required) `expression` - The Okta Expression Language expression for the attribute.
+      (Optional) `apply_on` - When to apply the mapping. `CREATE_AND_UPDATE` applies on user creation and update; `CREATE` applies only on creation. Defaults to `CREATE_AND_UPDATE`.
+  EOF
+  type = object({
+    exclusive_attribute_management_enabled = optional(bool, false)
+    always_apply                           = optional(bool, false)
+    attributes = optional(map(object({
+      expression = string
+      apply_on   = optional(string, "CREATE_AND_UPDATE")
+    })), {})
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = alltrue([
+      for attribute in var.profile_mapping.attributes :
+      contains(keys(local.profile_mapping_apply_on), attribute.apply_on)
+    ])
+    error_message = "Valid value for `profile_mapping.attributes[*].apply_on` is `CREATE_AND_UPDATE` or `CREATE`."
+  }
+}
+
 variable "saml_config" {
   description = <<EOF
   (Optional) A configurations for SAML settings for the application. `saml_config` block as defined below.
