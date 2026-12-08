@@ -47,7 +47,7 @@ run "maps_user_attributes_to_the_app" {
         }
         department = {
           expression = "user.department"
-          apply_on   = "DONT_PUSH"
+          apply_on   = "CREATE"
         }
       }
     }
@@ -67,14 +67,24 @@ run "maps_user_attributes_to_the_app" {
     condition = output.profile_mapping.attributes == {
       title = {
         expression = "user.title == null ? null : String.replace(user.title, \",\", \" -\")"
-        apply_on   = "PUSH"
+        apply_on   = "CREATE_AND_UPDATE"
       }
       department = {
         expression = "user.department"
-        apply_on   = "DONT_PUSH"
+        apply_on   = "CREATE"
       }
     }
-    error_message = "Attribute names, expressions, default PUSH, and explicit DONT_PUSH must be preserved."
+    error_message = "Attribute names, expressions, default CREATE_AND_UPDATE, and explicit CREATE must be preserved."
+  }
+
+  assert {
+    condition = {
+      for attribute in okta_profile_mapping.this[0].mappings : attribute.id => attribute.push_status
+      } == {
+      title      = "PUSH"
+      department = "DONT_PUSH"
+    }
+    error_message = "CREATE_AND_UPDATE must map to PUSH, and CREATE must map to DONT_PUSH."
   }
 
   assert {
@@ -92,6 +102,7 @@ run "opts_in_to_reapplying_existing_users" {
       attributes = {
         title = {
           expression = "user.title"
+          apply_on   = "CREATE_AND_UPDATE"
         }
       }
     }
@@ -123,7 +134,7 @@ run "rejects_unknown_apply_on" {
       attributes = {
         title = {
           expression = "user.title"
-          apply_on   = "NOT_CONFIGURED"
+          apply_on   = "PUSH"
         }
       }
     }

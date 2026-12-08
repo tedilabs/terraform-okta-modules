@@ -21,7 +21,7 @@ resource "okta_profile_mapping" "this" {
     content {
       id          = mappings.key
       expression  = mappings.value.expression
-      push_status = mappings.value.apply_on
+      push_status = mappings.value.apply_on == "CREATE" ? "DONT_PUSH" : "PUSH"
     }
   }
 

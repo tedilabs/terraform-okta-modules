@@ -68,7 +68,7 @@ output "profile_mapping" {
       attributes = {
         for attribute in mapping.mappings : attribute.id => {
           expression = attribute.expression
-          apply_on   = attribute.push_status
+          apply_on   = attribute.push_status == "DONT_PUSH" ? "CREATE" : "CREATE_AND_UPDATE"
         }
       }
     }
