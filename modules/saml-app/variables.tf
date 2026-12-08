@@ -34,23 +34,18 @@ variable "app_settings" {
   nullable    = true
 }
 
-variable "exclusive_attribute_management_enabled" {
-  description = "(Optional) Whether to enable exclusive management for attributes of the application's profile mapping. This includes removal of attribute mappings which are not explicitly configured. Only applies when `profile_mapping.attributes` is nonempty. Defaults to `false`."
-  type        = bool
-  default     = false
-  nullable    = false
-}
-
 variable "profile_mapping" {
   description = <<EOF
   (Optional) A profile mapping from the default Okta user profile to this application's user profile. Defaults to `{}` (unmanaged). Existing attributes omitted from `attributes` are preserved unless `exclusive_attribute_management_enabled` is `true`. This is separate from SAML assertion attributes. `profile_mapping` block as defined below.
+    (Optional) `exclusive_attribute_management_enabled` - Whether to remove attribute mappings that are not explicitly configured. Only applies when `attributes` is nonempty. Defaults to `false`.
     (Optional) `always_apply` - Whether to reapply the mappings to existing users after an update. Defaults to `false`. This uses a private Okta API and is ignored with OAuth 2.0 authentication.
     (Optional) `attributes` - A map of target app profile attributes to mapping configurations. Defaults to `{}`; an empty map leaves the profile mapping unmanaged. Target attributes must already exist in the app profile schema.
       (Required) `expression` - The Okta Expression Language expression for the attribute.
       (Optional) `apply_on` - When to apply the mapping. `CREATE_AND_UPDATE` applies on user creation and update; `CREATE` applies only on creation. Defaults to `CREATE_AND_UPDATE`.
   EOF
   type = object({
-    always_apply = optional(bool, false)
+    exclusive_attribute_management_enabled = optional(bool, false)
+    always_apply                           = optional(bool, false)
     attributes = optional(map(object({
       expression = string
       apply_on   = optional(string, "CREATE_AND_UPDATE")

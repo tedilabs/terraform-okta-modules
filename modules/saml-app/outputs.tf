@@ -57,19 +57,15 @@ output "saml_metadata" {
   }
 }
 
-output "exclusive_attribute_management_enabled" {
-  description = "Whether to enable exclusive management for attributes of the application's profile mapping."
-  value       = var.exclusive_attribute_management_enabled
-}
-
 output "profile_mapping" {
   description = "The managed Okta user to application profile mapping, or null when unmanaged."
   value = one([
     for mapping in okta_profile_mapping.this : {
-      id           = mapping.id
-      source_id    = mapping.source_id
-      target_id    = mapping.target_id
-      always_apply = mapping.always_apply
+      id                                     = mapping.id
+      source_id                              = mapping.source_id
+      target_id                              = mapping.target_id
+      exclusive_attribute_management_enabled = mapping.delete_when_absent
+      always_apply                           = mapping.always_apply
       attributes = {
         for attribute in mapping.mappings : attribute.id => {
           expression = attribute.expression

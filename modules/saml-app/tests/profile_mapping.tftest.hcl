@@ -59,7 +59,7 @@ run "maps_user_attributes_to_the_app" {
   }
 
   assert {
-    condition     = !output.exclusive_attribute_management_enabled && !okta_profile_mapping.this[0].delete_when_absent && !output.profile_mapping.always_apply
+    condition     = !output.profile_mapping.exclusive_attribute_management_enabled && !okta_profile_mapping.this[0].delete_when_absent && !output.profile_mapping.always_apply
     error_message = "Unmanaged attributes must be preserved and existing users must not be reapplied by default."
   }
 
@@ -97,8 +97,8 @@ run "enables_exclusive_attribute_management" {
   command = plan
 
   variables {
-    exclusive_attribute_management_enabled = true
     profile_mapping = {
+      exclusive_attribute_management_enabled = true
       attributes = {
         title = {
           expression = "user.title"
@@ -108,7 +108,7 @@ run "enables_exclusive_attribute_management" {
   }
 
   assert {
-    condition     = output.exclusive_attribute_management_enabled && okta_profile_mapping.this[0].delete_when_absent
+    condition     = output.profile_mapping.exclusive_attribute_management_enabled && okta_profile_mapping.this[0].delete_when_absent
     error_message = "Exclusive attribute management must enable deletion of mappings omitted from configuration."
   }
 }
@@ -138,10 +138,10 @@ run "leaves_empty_attributes_unmanaged" {
   command = plan
 
   variables {
-    exclusive_attribute_management_enabled = true
     profile_mapping = {
-      always_apply = true
-      attributes   = {}
+      exclusive_attribute_management_enabled = true
+      always_apply                           = true
+      attributes                             = {}
     }
   }
 
