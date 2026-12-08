@@ -36,28 +36,24 @@ variable "app_settings" {
 
 variable "profile_mapping" {
   description = <<EOF
-  (Optional) A profile mapping from the default Okta user profile to this application's user profile. Defaults to `null` (unmanaged). Existing attributes omitted from `attributes` are preserved. This is separate from SAML assertion attributes. `profile_mapping` block as defined below.
+  (Optional) A profile mapping from the default Okta user profile to this application's user profile. Defaults to `{}` (unmanaged). Existing attributes omitted from `attributes` are preserved. This is separate from SAML assertion attributes. `profile_mapping` block as defined below.
     (Optional) `always_apply` - Whether to reapply the mappings to existing users after an update. Defaults to `false`. This uses a private Okta API and is ignored with OAuth 2.0 authentication.
-    (Required) `attributes` - A nonempty map of target app profile attributes to mapping configurations. Target attributes must already exist in the app profile schema.
+    (Optional) `attributes` - A map of target app profile attributes to mapping configurations. Defaults to `{}`; an empty map leaves the profile mapping unmanaged. Target attributes must already exist in the app profile schema.
       (Required) `expression` - The Okta Expression Language expression for the attribute.
       (Optional) `apply_on` - When to apply the mapping. `CREATE_AND_UPDATE` applies on user creation and update; `CREATE` applies only on creation. Defaults to `CREATE_AND_UPDATE`.
   EOF
   type = object({
     always_apply = optional(bool, false)
-    attributes = map(object({
+    attributes = optional(map(object({
       expression = string
       apply_on   = optional(string, "CREATE_AND_UPDATE")
-    }))
+    })), {})
   })
-  default  = null
-  nullable = true
+  default  = {}
+  nullable = false
 
   validation {
-    condition     = var.profile_mapping == null ? true : length(var.profile_mapping.attributes) > 0
-    error_message = "`profile_mapping.attributes` must contain at least one attribute."
-  }
-  validation {
-    condition = var.profile_mapping == null ? true : alltrue([
+    condition = alltrue([
       for attribute in var.profile_mapping.attributes :
       contains(["CREATE_AND_UPDATE", "CREATE"], attribute.apply_on)
     ])

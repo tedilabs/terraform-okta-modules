@@ -3,11 +3,11 @@
 ###################################################
 
 data "okta_user_profile_mapping_source" "this" {
-  count = var.profile_mapping != null ? 1 : 0
+  count = length(var.profile_mapping.attributes) > 0 ? 1 : 0
 }
 
 resource "okta_profile_mapping" "this" {
-  count = var.profile_mapping != null ? 1 : 0
+  count = length(var.profile_mapping.attributes) > 0 ? 1 : 0
 
   source_id = data.okta_user_profile_mapping_source.this[0].id
   target_id = okta_app_saml.this.id

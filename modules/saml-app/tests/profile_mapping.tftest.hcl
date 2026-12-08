@@ -114,16 +114,46 @@ run "opts_in_to_reapplying_existing_users" {
   }
 }
 
-run "rejects_empty_attributes" {
+run "leaves_empty_attributes_unmanaged" {
   command = plan
 
   variables {
     profile_mapping = {
-      attributes = {}
+      always_apply = true
+      attributes   = {}
     }
   }
 
-  expect_failures = [var.profile_mapping]
+  assert {
+    condition     = length(okta_profile_mapping.this) == 0 && length(data.okta_user_profile_mapping_source.this) == 0 && output.profile_mapping == null
+    error_message = "Empty attributes must not create a mapping or query its source, even with always_apply enabled."
+  }
+}
+
+run "defaults_empty_configuration" {
+  command = plan
+
+  variables {
+    profile_mapping = {}
+  }
+
+  assert {
+    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == null
+    error_message = "An empty configuration must default to empty attributes and leave the mapping unmanaged."
+  }
+}
+
+run "defaults_explicit_null_configuration" {
+  command = plan
+
+  variables {
+    profile_mapping = null
+  }
+
+  assert {
+    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == null
+    error_message = "An explicit null must use the non-null variable default and leave the mapping unmanaged."
+  }
 }
 
 run "rejects_unknown_apply_on" {
