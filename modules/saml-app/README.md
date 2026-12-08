@@ -6,6 +6,61 @@ This module creates following resources.
 - `okta_app_saml_app_settings` (optional)
 - `okta_app_group_assignments`
 - `okta_app_user` (optional)
+- `okta_profile_mapping` (optional)
+
+## User profile mapping
+
+Set `profile_mapping` to transform attributes from the default Okta user profile
+into this app's user profile. This changes the app-specific profile, not the
+original Okta user profile. It is separate from `saml_attributes`, which adds
+attributes to SAML assertions during sign-in.
+
+For example, an AWS IAM Identity Center app can replace commas in job titles
+before SCIM provisioning while retaining its existing `Title` access-control
+mapping:
+
+```hcl
+module "aws_sso" {
+  source = "tedilabs/modules/okta//modules/saml-app"
+
+  name              = "AWS SSO"
+  preconfigured_app = "amazon_aws_sso"
+
+  profile_mapping = {
+    attributes = {
+      title = {
+        expression = "user.title == null ? null : String.replace(user.title, \",\", \" -\")"
+      }
+    }
+  }
+}
+```
+
+This expression maps `Head of Business, Korea` to `Head of Business - Korea`.
+The app's profile schema and provisioning must already be configured; this
+module does not create custom profile attributes or enable SCIM provisioning.
+
+- Omit `profile_mapping` or set it to `null` to leave the mapping unmanaged.
+- Attribute keys identify fields in the target app profile. Expressions are
+  passed to Okta unchanged. `push_status` defaults to `PUSH` (create and update);
+  use `DONT_PUSH` for create only.
+- Existing attributes omitted from `attributes` are preserved. Omitting a
+  previously managed attribute also leaves its mapping in Okta; it does not
+  remove the mapping or restore its previous expression.
+- `always_apply` defaults to `false`. Set it to `true` to request reapplication
+  to existing users after saving the mapping. The provider uses a private Okta
+  API for this and ignores it with OAuth 2.0 authentication. Otherwise, reapply
+  mappings through Okta's Profile Editor and verify downstream provisioning.
+- The mapping resource has `prevent_destroy` because the provider's delete
+  operation clears all non-login attribute mappings, including unmanaged ones.
+  After adoption, setting `profile_mapping` back to `null` or destroying the
+  app is blocked while this resource remains in configuration. To stop managing
+  it without changing Okta, deliberately remove it from Terraform state before
+  removing its configuration. Removing the entire module also removes its
+  lifecycle protection, so review that plan carefully.
+
+See [Okta profile mappings](https://developer.okta.com/docs/api/openapi/okta-management/management/tag/ProfileMapping/)
+and the [provider's profile mapping resource](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/profile_mapping).
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -34,8 +89,10 @@ No modules.
 | [okta_app_saml.this](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/app_saml) | resource |
 | [okta_app_saml_app_settings.this](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/app_saml_app_settings) | resource |
 | [okta_app_user.this](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/app_user) | resource |
+| [okta_profile_mapping.this](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/profile_mapping) | resource |
 | [okta_group.this](https://registry.terraform.io/providers/okta/okta/latest/docs/data-sources/group) | data source |
 | [okta_user.this](https://registry.terraform.io/providers/okta/okta/latest/docs/data-sources/user) | data source |
+| [okta_user_profile_mapping_source.this](https://registry.terraform.io/providers/okta/okta/latest/docs/data-sources/user_profile_mapping_source) | data source |
 
 ## Inputs
 
@@ -51,6 +108,7 @@ No modules.
 | <a name="input_logo_path"></a> [logo\_path](#input\_logo\_path) | (Optional) A local file path to the logo. The file must be in PNG, JPG, or GIF format, and less than 1 MB in size. | `string` | `null` | no |
 | <a name="input_notes"></a> [notes](#input\_notes) | (Optional) A configurations for application notes. `notes` block as defined below.<br/>    (Optional) `admin` - Application notes for admins.<br/>    (Optional) `user` - Application notes for end users. | <pre>object({<br/>    admin = optional(string, "")<br/>    user  = optional(string, "")<br/>  })</pre> | `{}` | no |
 | <a name="input_preconfigured_app"></a> [preconfigured\_app](#input\_preconfigured\_app) | (Optional) The name of a preconfigured app from the Okta App Integration Network. For example `aws_sso`, `google`, `github_enterprise`, etc. When this is specified, most SAML configuration is inherited from the preconfigured app. | `string` | `null` | no |
+| <a name="input_profile_mapping"></a> [profile\_mapping](#input\_profile\_mapping) | (Optional) A profile mapping from the default Okta user profile to this application's user profile. Defaults to `null` (unmanaged). Existing attributes omitted from `attributes` are preserved. This is separate from SAML assertion attributes. `profile_mapping` block as defined below.<br/>    (Optional) `always_apply` - Whether to reapply the mappings to existing users after an update. Defaults to `false`. This uses a private Okta API and is ignored with OAuth 2.0 authentication.<br/>    (Required) `attributes` - A nonempty map of target app profile attributes to mapping configurations. Target attributes must already exist in the app profile schema.<br/>      (Required) `expression` - The Okta Expression Language expression for the attribute.<br/>      (Optional) `push_status` - When to apply the mapping. `PUSH` applies on user creation and update; `DONT_PUSH` applies only on creation. Defaults to `PUSH`. | <pre>object({<br/>    always_apply = optional(bool, false)<br/>    attributes = map(object({<br/>      expression  = string<br/>      push_status = optional(string, "PUSH")<br/>    }))<br/>  })</pre> | `null` | no |
 | <a name="input_saml_attributes"></a> [saml\_attributes](#input\_saml\_attributes) | (Optional) A list of SAML attribute statements for the application. Each item of `saml_attributes` block as defined below.<br/>    (Required) `name` - The name of the attribute.<br/>    (Optional) `namespace` - The namespace for the attribute. Valid values are `urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified`, `urn:oasis:names:tc:SAML:2.0:attrname-format:uri`, `urn:oasis:names:tc:SAML:2.0:attrname-format:basic`. Defaults to `urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified`.<br/>    (Optional) `type` - The type of the attribute. Valid values are `EXPRESSION`, `GROUP`.<br/>    (Optional) `values` - The values for the attribute.<br/>    (Optional) `filter` - A filter configuration for group attributes. Only required if `type` is `GROUP`. `filter` block as defined below.<br/>      (Required) `type` - The filter type for group attributes. Valid values are `REGEX`, `STARTS_WITH`, `EQUALS`, `CONTAINS`.<br/>      (Required) `value` - The filter value for group attributes. | <pre>list(object({<br/>    type      = optional(string, "EXPRESSION")<br/>    namespace = optional(string, "urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified")<br/>    name      = string<br/>    values    = optional(list(string))<br/>    filter = optional(object({<br/>      type  = string<br/>      value = string<br/>    }))<br/>  }))</pre> | `[]` | no |
 | <a name="input_saml_config"></a> [saml\_config](#input\_saml\_config) | (Optional) A configurations for SAML settings for the application. `saml_config` block as defined below.<br/>    (Optional) `sso_url` - The location to send the SAML assertion using a POST operation. This URL is required and serves as the default Assertion Consumer Services (ACS) URL value for the Service Provider (SP). This URL is always used for Identity Provider (IdP) initiated sign-on requests.<br/>    (Optional) `recipient_url` - The location where the app can present the SAML assertion. This is usually the Single Sign-On (SSO) URL. Defaults to the value of `sso_url` if not provided.<br/>    (Optional) `destination_url` - The location to send the SAML Response, as defined in the SAML assertion. This is usually the Single Sign-On (SSO) URL. Defaults to the value of `sso_url` if not provided.<br/>    (Optional) `audience` - The intended audience of the SAML assertion. This is usually the Entity ID of your app.<br/><br/>    (Optional) `subject_name_id` - A configuration for the subject name ID. `subject_name_id` block as defined below.<br/>      (Optional) `format` - The format of the subject name ID.<br/>      (Optional) `template` - Template for app user's username when a user is assigned to the app. Defaults to `${user.userName}`.<br/><br/>    (Optional) `assertion_signed` - Whether to sign the SAML assertion. Defaults to `true`.<br/>    (Optional) `response_signed` - Whether to sign the SAML auth response. Defaults to `true`.<br/>    (Optional) `digest_algorithm` - The algorithm used to digitally sign the SAML assertion and response. Valid values are `SHA1`, `SHA256`, `SHA384`, `SHA512`. Defaults to `SHA256`.<br/>    (Optional) `signature_algorithm` - The signing algorithm that's used to digitally sign the SAML assertion and response. Valid values are `RSA_SHA1`, `RSA_SHA256`, `RSA_SHA384`, `RSA_SHA512`, `DSA_SHA1`, `DSA_SHA256`, `DSA_SHA384`, `DSA_SHA512`, `ECDSA_SHA1`, `ECDSA_SHA256`, `ECDSA_SHA384`, `ECDSA_SHA512`. Defaults to `RSA_SHA256`.<br/><br/>    (Optional) `authn_context_class_ref` - The authentication context class for the assertion’s authentication statement.<br/>    (Optional) `honor_force_authn` - Whether to honor the ForceAuthn attribute in the SAML request. Defaults to `false`. | <pre>object({<br/>    sso_url         = optional(string)<br/>    recipient_url   = optional(string)<br/>    destination_url = optional(string)<br/>    audience        = optional(string)<br/><br/>    subject_name_id = optional(object({<br/>      format   = optional(string)<br/>      template = optional(string, "$${user.userName}")<br/>    }), {})<br/><br/>    assertion_signed    = optional(bool, true)<br/>    response_signed     = optional(bool, true)<br/>    digest_algorithm    = optional(string, "SHA256")<br/>    signature_algorithm = optional(string, "RSA_SHA256")<br/><br/>    authn_context_class_ref = optional(string)<br/>    honor_force_authn       = optional(bool, false)<br/>  })</pre> | `{}` | no |
 | <a name="input_self_service"></a> [self\_service](#input\_self\_service) | (Optional) Self-service configurations for the application. `self_service` block as defined below.<br/>    (Optional) `enabled` - Whether to enable self-service. Defaults to `false`. | <pre>object({<br/>    enabled = optional(bool, false)<br/>  })</pre> | `{}` | no |
@@ -76,6 +134,7 @@ No modules.
 | <a name="output_name"></a> [name](#output\_name) | The label of the SAML application. |
 | <a name="output_notes"></a> [notes](#output\_notes) | The configurations for application notes. |
 | <a name="output_preconfigured_app"></a> [preconfigured\_app](#output\_preconfigured\_app) | The name of a preconfigured app from the Okta App Integration Network. |
+| <a name="output_profile_mapping"></a> [profile\_mapping](#output\_profile\_mapping) | The managed Okta user to application profile mapping, or null when unmanaged. |
 | <a name="output_saml_attributes"></a> [saml\_attributes](#output\_saml\_attributes) | A list of SAML attribute statements for the application. |
 | <a name="output_saml_config"></a> [saml\_config](#output\_saml\_config) | The SAML configurations for the application. |
 | <a name="output_saml_metadata"></a> [saml\_metadata](#output\_saml\_metadata) | The SAML metadata configurations. |

@@ -34,6 +34,37 @@ variable "app_settings" {
   nullable    = true
 }
 
+variable "profile_mapping" {
+  description = <<EOF
+  (Optional) A profile mapping from the default Okta user profile to this application's user profile. Defaults to `null` (unmanaged). Existing attributes omitted from `attributes` are preserved. This is separate from SAML assertion attributes. `profile_mapping` block as defined below.
+    (Optional) `always_apply` - Whether to reapply the mappings to existing users after an update. Defaults to `false`. This uses a private Okta API and is ignored with OAuth 2.0 authentication.
+    (Required) `attributes` - A nonempty map of target app profile attributes to mapping configurations. Target attributes must already exist in the app profile schema.
+      (Required) `expression` - The Okta Expression Language expression for the attribute.
+      (Optional) `push_status` - When to apply the mapping. `PUSH` applies on user creation and update; `DONT_PUSH` applies only on creation. Defaults to `PUSH`.
+  EOF
+  type = object({
+    always_apply = optional(bool, false)
+    attributes = map(object({
+      expression  = string
+      push_status = optional(string, "PUSH")
+    }))
+  })
+  default  = null
+  nullable = true
+
+  validation {
+    condition     = var.profile_mapping == null ? true : length(var.profile_mapping.attributes) > 0
+    error_message = "`profile_mapping.attributes` must contain at least one attribute."
+  }
+  validation {
+    condition = var.profile_mapping == null ? true : alltrue([
+      for attribute in var.profile_mapping.attributes :
+      contains(["PUSH", "DONT_PUSH"], attribute.push_status)
+    ])
+    error_message = "Valid value for `profile_mapping.attributes[*].push_status` is `PUSH` or `DONT_PUSH`."
+  }
+}
+
 variable "saml_config" {
   description = <<EOF
   (Optional) A configurations for SAML settings for the application. `saml_config` block as defined below.
