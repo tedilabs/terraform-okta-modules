@@ -31,8 +31,8 @@ run "leaves_profile_mapping_unmanaged_by_default" {
   }
 
   assert {
-    condition     = output.profile_mapping == null
-    error_message = "An unmanaged profile mapping must return null."
+    condition     = output.profile_mapping == var.profile_mapping
+    error_message = "An unmanaged profile mapping must return the input configuration with defaults applied."
   }
 }
 
@@ -54,7 +54,7 @@ run "maps_user_attributes_to_the_app" {
   }
 
   assert {
-    condition     = output.profile_mapping.source_id == "oty_default_user" && output.profile_mapping.target_id == "app_saml"
+    condition     = okta_profile_mapping.this[0].source_id == "oty_default_user" && okta_profile_mapping.this[0].target_id == "app_saml"
     error_message = "The mapping must flow from the default Okta user profile to this app, not in reverse."
   }
 
@@ -64,7 +64,12 @@ run "maps_user_attributes_to_the_app" {
   }
 
   assert {
-    condition = output.profile_mapping.attributes == {
+    condition     = output.profile_mapping == var.profile_mapping
+    error_message = "The output must have the same structure and normalized values as the input, without internal IDs."
+  }
+
+  assert {
+    condition = output.profile_mapping.attributes == tomap({
       title = {
         expression = "user.title == null ? null : String.replace(user.title, \",\", \" -\")"
         apply_on   = "CREATE_AND_UPDATE"
@@ -73,18 +78,27 @@ run "maps_user_attributes_to_the_app" {
         expression = "user.department"
         apply_on   = "CREATE"
       }
-    }
+    })
     error_message = "Attribute names, expressions, default CREATE_AND_UPDATE, and explicit CREATE must be preserved."
   }
 
   assert {
     condition = {
-      for attribute in okta_profile_mapping.this[0].mappings : attribute.id => attribute.push_status
+      for attribute in okta_profile_mapping.this[0].mappings : attribute.id => {
+        expression  = attribute.expression
+        push_status = attribute.push_status
+      }
       } == {
-      title      = "PUSH"
-      department = "DONT_PUSH"
+      title = {
+        expression  = var.profile_mapping.attributes.title.expression
+        push_status = "PUSH"
+      }
+      department = {
+        expression  = var.profile_mapping.attributes.department.expression
+        push_status = "DONT_PUSH"
+      }
     }
-    error_message = "CREATE_AND_UPDATE must map to PUSH, and CREATE must map to DONT_PUSH."
+    error_message = "The provider must receive each expression unchanged, with CREATE_AND_UPDATE mapped to PUSH and CREATE mapped to DONT_PUSH."
   }
 
   assert {
@@ -129,7 +143,7 @@ run "opts_in_to_reapplying_existing_users" {
   }
 
   assert {
-    condition     = output.profile_mapping.always_apply
+    condition     = output.profile_mapping.always_apply && okta_profile_mapping.this[0].always_apply
     error_message = "Callers must be able to opt into reapplying mappings to existing users."
   }
 }
@@ -146,7 +160,7 @@ run "leaves_empty_attributes_unmanaged" {
   }
 
   assert {
-    condition     = length(okta_profile_mapping.this) == 0 && length(data.okta_user_profile_mapping_source.this) == 0 && output.profile_mapping == null
+    condition     = length(okta_profile_mapping.this) == 0 && length(data.okta_user_profile_mapping_source.this) == 0 && output.profile_mapping == var.profile_mapping
     error_message = "Empty attributes must not create a mapping or query its source, even with exclusive management and always_apply enabled."
   }
 }
@@ -159,7 +173,7 @@ run "defaults_empty_configuration" {
   }
 
   assert {
-    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == null
+    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == var.profile_mapping
     error_message = "An empty configuration must default to empty attributes and leave the mapping unmanaged."
   }
 }
@@ -172,7 +186,7 @@ run "defaults_explicit_null_configuration" {
   }
 
   assert {
-    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == null
+    condition     = length(var.profile_mapping.attributes) == 0 && !var.profile_mapping.always_apply && output.profile_mapping == var.profile_mapping
     error_message = "An explicit null must use the non-null variable default and leave the mapping unmanaged."
   }
 }

@@ -42,6 +42,9 @@ module does not create custom profile attributes or enable SCIM provisioning.
 
 - Omit `profile_mapping`, set it to `{}`, or leave `attributes` empty to leave
   the mapping unmanaged. An explicit `null` uses the same non-null default.
+- The `profile_mapping` output has the same structure as the input, with
+  defaults applied. It returns a configuration object even when unmanaged,
+  without internal mapping, source, or target IDs.
 - Attribute keys identify fields in the target app profile. Expressions are
   passed to Okta unchanged. `apply_on` defaults to `CREATE_AND_UPDATE`;
   use `CREATE` for create only.
@@ -140,7 +143,7 @@ No modules.
 | <a name="output_name"></a> [name](#output\_name) | The label of the SAML application. |
 | <a name="output_notes"></a> [notes](#output\_notes) | The configurations for application notes. |
 | <a name="output_preconfigured_app"></a> [preconfigured\_app](#output\_preconfigured\_app) | The name of a preconfigured app from the Okta App Integration Network. |
-| <a name="output_profile_mapping"></a> [profile\_mapping](#output\_profile\_mapping) | The managed Okta user to application profile mapping, or null when unmanaged. |
+| <a name="output_profile_mapping"></a> [profile\_mapping](#output\_profile\_mapping) | The Okta user to application profile mapping configuration, with input defaults applied. |
 | <a name="output_saml_attributes"></a> [saml\_attributes](#output\_saml\_attributes) | A list of SAML attribute statements for the application. |
 | <a name="output_saml_config"></a> [saml\_config](#output\_saml\_config) | The SAML configurations for the application. |
 | <a name="output_saml_metadata"></a> [saml\_metadata](#output\_saml\_metadata) | The SAML metadata configurations. |

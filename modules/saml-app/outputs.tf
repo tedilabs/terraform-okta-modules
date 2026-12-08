@@ -58,22 +58,8 @@ output "saml_metadata" {
 }
 
 output "profile_mapping" {
-  description = "The managed Okta user to application profile mapping, or null when unmanaged."
-  value = one([
-    for mapping in okta_profile_mapping.this : {
-      id                                     = mapping.id
-      source_id                              = mapping.source_id
-      target_id                              = mapping.target_id
-      exclusive_attribute_management_enabled = mapping.delete_when_absent
-      always_apply                           = mapping.always_apply
-      attributes = {
-        for attribute in mapping.mappings : attribute.id => {
-          expression = attribute.expression
-          apply_on   = attribute.push_status == "DONT_PUSH" ? "CREATE" : "CREATE_AND_UPDATE"
-        }
-      }
-    }
-  ])
+  description = "The Okta user to application profile mapping configuration, with input defaults applied."
+  value       = var.profile_mapping
 }
 
 output "saml_config" {
