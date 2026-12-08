@@ -57,7 +57,7 @@ variable "profile_mapping" {
   validation {
     condition = alltrue([
       for attribute in var.profile_mapping.attributes :
-      contains(["CREATE_AND_UPDATE", "CREATE"], attribute.apply_on)
+      contains(keys(local.profile_mapping_apply_on), attribute.apply_on)
     ])
     error_message = "Valid value for `profile_mapping.attributes[*].apply_on` is `CREATE_AND_UPDATE` or `CREATE`."
   }

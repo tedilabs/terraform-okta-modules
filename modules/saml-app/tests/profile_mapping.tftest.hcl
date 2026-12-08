@@ -72,7 +72,8 @@ run "maps_user_attributes_to_the_app" {
       exclusive_attribute_management_enabled = okta_profile_mapping.this[0].delete_when_absent
       always_apply                           = okta_profile_mapping.this[0].always_apply
       attributes = tomap({
-        for attribute in okta_profile_mapping.this[0].mappings : attribute.id => {
+        for attribute in okta_profile_mapping.this[0].mappings :
+        attribute.id => {
           expression = attribute.expression
           apply_on   = attribute.push_status == "DONT_PUSH" ? "CREATE" : "CREATE_AND_UPDATE"
         }
@@ -97,7 +98,8 @@ run "maps_user_attributes_to_the_app" {
 
   assert {
     condition = {
-      for attribute in okta_profile_mapping.this[0].mappings : attribute.id => {
+      for attribute in okta_profile_mapping.this[0].mappings :
+      attribute.id => {
         expression  = attribute.expression
         push_status = attribute.push_status
       }
