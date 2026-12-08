@@ -7,6 +7,61 @@ This module creates following resources.
 - `okta_app_oauth_role_assignment` (optional)
 - `okta_app_group_assignments`
 - `okta_app_user` (optional)
+- `okta_profile_mapping` (optional)
+
+## User Profile Mapping
+
+Use `profile_mapping` to map the default Okta user profile to the OIDC app's
+user profile. It uses the same interface as the `saml-app` module.
+
+```hcl
+module "oidc_app" {
+  source = "tedilabs/modules/okta//modules/oidc-app"
+
+  name = "Example"
+  type = "web"
+  login = {
+    redirect_uris = ["https://example.com/callback"]
+  }
+
+  profile_mapping = {
+    attributes = {
+      name = {
+        expression = "user.displayName"
+      }
+    }
+  }
+}
+```
+
+- Omit `profile_mapping`, set it to `{}`, or leave `attributes` empty to leave
+  the mapping unmanaged. An explicit `null` uses the same non-null default.
+- The `profile_mapping` output uses actual resource attributes in the same
+  structure as the input, without internal mapping, source, or target IDs.
+  It returns `null` when no mapping resource is managed.
+- Attribute keys identify fields in the app user profile schema, which must
+  already exist. This module does not create custom profile attributes.
+  Expressions are passed to Okta unchanged. `apply_on` defaults to
+  `CREATE_AND_UPDATE`; use `CREATE` for create only.
+- Token claim inclusion depends on the authorization server, requested scopes,
+  and claim configuration. Mapping an attribute does not guarantee its inclusion
+  in every ID or access token. See [Okta's OIDC profile mapping guidance](https://support.okta.com/help/s/article/How-To-Add-Custom-Profile-Attributes-As-Claims-In-a-ID-Token-or-userinfo?language=en_US).
+- `profile_mapping.exclusive_attribute_management_enabled` defaults to `false`,
+  preserving omitted mappings. Omitting a previously managed attribute leaves
+  its current mapping in Okta; it does not restore the previous expression.
+  Set this option to `true` to remove mappings not explicitly configured.
+  It applies only when `attributes` is nonempty.
+- `always_apply` defaults to `false`. Set it to `true` to request reapplication
+  to existing users. The provider uses a private Okta API for this and ignores
+  it with OAuth 2.0 authentication. Otherwise, reapply mappings through Okta's
+  Profile Editor.
+- Destroying the resource, including clearing previously configured attributes,
+  removes all non-login mappings, even unmanaged ones, regardless of
+  `exclusive_attribute_management_enabled`. To stop managing it without changing
+  Okta, remove the resource from Terraform state before removing its configuration.
+
+See the [provider's profile mapping resource](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/profile_mapping)
+and its [delete implementation](https://github.com/okta/terraform-provider-okta/blob/v8.0.0/okta/services/idaas/resource_okta_profile_mapping.go#L176-L196).
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -34,8 +89,10 @@ No modules.
 | [okta_app_group_assignments.this](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/app_group_assignments) | resource |
 | [okta_app_oauth.this](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/app_oauth) | resource |
 | [okta_app_user.this](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/app_user) | resource |
+| [okta_profile_mapping.this](https://registry.terraform.io/providers/okta/okta/latest/docs/resources/profile_mapping) | resource |
 | [okta_group.this](https://registry.terraform.io/providers/okta/okta/latest/docs/data-sources/group) | data source |
 | [okta_user.this](https://registry.terraform.io/providers/okta/okta/latest/docs/data-sources/user) | data source |
+| [okta_user_profile_mapping_source.this](https://registry.terraform.io/providers/okta/okta/latest/docs/data-sources/user_profile_mapping_source) | data source |
 
 ## Inputs
 
@@ -54,6 +111,7 @@ No modules.
 | <a name="input_logo_path"></a> [logo\_path](#input\_logo\_path) | (Optional) A local file path to the logo. The file must be in PNG, JPG, or GIF format, and less than 1 MB in size. | `string` | `null` | no |
 | <a name="input_notes"></a> [notes](#input\_notes) | (Optional) A configurations for application notes. `notes` block as defined below.<br/>    (Optional) `admin` - Application notes for admins.<br/>    (Optional) `user` - Application notes for end users. | <pre>object({<br/>    admin = optional(string, "")<br/>    user  = optional(string, "")<br/>  })</pre> | `{}` | no |
 | <a name="input_oidc_id_token"></a> [oidc\_id\_token](#input\_oidc\_id\_token) | (Optional) A configurations for OpenID Connect ID Token. `oidc_id_token` block as defined below.<br/>    (Optional) `issuer_mode` - Whether the Okta Authorization Server uses the original Okta org domain URL or a custom domain URL as the issuer of ID token for this client. Valid values are `ORG_URL`, `CUSTOM_URL` or `DYNAMIC`. Defaults to `ORG_URL`.<br/>    (Optional) `groups_claim_filter` - A configuration for filtering groups claim. `groups_claim_filter` block as defined below.<br/>      (Required) `type` - The type of filter. Valid values are `STARTS_WITH`, `EQUALS`, `CONTAINS`, `REGEX`.<br/>      (Required) `name` - A name of the claim that will be used in the token.<br/>      (Required) `value` - A filter value for the list of groups. | <pre>object({<br/>    issuer_mode = optional(string, "ORG_URL")<br/>    groups_claim_filter = optional(object({<br/>      type  = string<br/>      name  = string<br/>      value = string<br/>    }))<br/>  })</pre> | `{}` | no |
+| <a name="input_profile_mapping"></a> [profile\_mapping](#input\_profile\_mapping) | (Optional) A profile mapping from the default Okta user profile to this application's user profile. Defaults to `{}` (unmanaged). Existing attributes omitted from `attributes` are preserved unless `exclusive_attribute_management_enabled` is `true`. Token claim inclusion depends on the authorization server, scopes, and claim configuration. Destroying this resource (including clearing previously configured attributes) removes all non-login mappings, even unmanaged ones, regardless of `exclusive_attribute_management_enabled`. `profile_mapping` block as defined below.<br/>    (Optional) `exclusive_attribute_management_enabled` - Whether to remove attribute mappings that are not explicitly configured. Only applies when `attributes` is nonempty. Defaults to `false`.<br/>    (Optional) `always_apply` - Whether to reapply the mappings to existing users after an update. Defaults to `false`. This uses a private Okta API and is ignored with OAuth 2.0 authentication.<br/>    (Optional) `attributes` - A map of target app profile attributes to mapping configurations. Defaults to `{}`; an empty map leaves the profile mapping unmanaged. Target attributes must already exist in the app profile schema.<br/>      (Required) `expression` - The Okta Expression Language expression for the attribute.<br/>      (Optional) `apply_on` - When to apply the mapping. `CREATE_AND_UPDATE` applies on user creation and update; `CREATE` applies only on creation. Defaults to `CREATE_AND_UPDATE`. | <pre>object({<br/>    exclusive_attribute_management_enabled = optional(bool, false)<br/>    always_apply                           = optional(bool, false)<br/>    attributes = optional(map(object({<br/>      expression = string<br/>      apply_on   = optional(string, "CREATE_AND_UPDATE")<br/>    })), {})<br/>  })</pre> | `{}` | no |
 | <a name="input_refresh_token"></a> [refresh\_token](#input\_refresh\_token) | (Optional) A configurations for the refresh token of the OIDC application. Only effective if `refresh_token` is included in `grant_types`. `refresh_token` block as defined below.<br/>    (Optional) `behavior` - The refresh token rotation behavior. Valid values are `ROTATE`, `STATIC`. Defaults to `STATIC`.<br/>    (Optional) `rotation_grace_period` - The grace period in seconds during which the previous refresh token stays valid after the rotation. Okta accepts a value from `0` to `60`. Only effective if `behavior` is `ROTATE`. Defaults to `0`. | <pre>object({<br/>    behavior              = optional(string, "STATIC")<br/>    rotation_grace_period = optional(number, 0)<br/>  })</pre> | `{}` | no |
 | <a name="input_response_types"></a> [response\_types](#input\_response\_types) | (Optional) A set of OAuth 2.0 response types. Valid values are any combination of: `code`, `id_token`, `none`, and `token`. Defaults to `["code"]`. | `set(string)` | <pre>[<br/>  "code"<br/>]</pre> | no |
 | <a name="input_sign_on"></a> [sign\_on](#input\_sign\_on) | (Optional) A configurations for application sign-on. `sign_on` block as defined below.<br/>    (Optional) `authentication_policy` - The ID of the authentication policy to associate to the application. If this is removed from the application the default sign-on-policy will be associated with this application.<br/>    (Optional) `user_name_template` - A configuration for the user name template. `user_name_template` block as defined below.<br/>      (Optional) `type` - The type of user name template. Valid values are `BUILT_IN`, `CUSTOM` or `NONE`. Defaults to `BUILT_IN`.<br/>      (Optional) `template` - The template for the user name. Defaults to `${source.login}`.<br/>      (Optional) `suffix` - The suffix to append to the user name. Only applicable if `type` is `BUILT_IN`. Defaults to an empty string.<br/>      (Optional) `push_status` - The push status for the user name template. Valid values are `PUSH`, `DONT_PUSH` or `NOT_CONFIGURED`. Defaults to `PUSH`. | <pre>object({<br/>    authentication_policy = optional(string)<br/>    user_name_template = optional(object({<br/>      type        = optional(string, "BUILT_IN")<br/>      template    = optional(string, "$${source.login}")<br/>      suffix      = optional(string, "")<br/>      push_status = optional(string, "PUSH")<br/>    }), {})<br/>  })</pre> | `{}` | no |
@@ -77,6 +135,7 @@ No modules.
 | <a name="output_name"></a> [name](#output\_name) | The label of the OIDC application. |
 | <a name="output_notes"></a> [notes](#output\_notes) | The configurations for application notes. |
 | <a name="output_oidc_id_token"></a> [oidc\_id\_token](#output\_oidc\_id\_token) | The configurations for OIDC ID token. |
+| <a name="output_profile_mapping"></a> [profile\_mapping](#output\_profile\_mapping) | The Okta user to application profile mapping, or null when unmanaged. |
 | <a name="output_refresh_token"></a> [refresh\_token](#output\_refresh\_token) | The configurations for the refresh token of the OIDC application. |
 | <a name="output_response_types"></a> [response\_types](#output\_response\_types) | The OAuth 2.0 response types supported by the OIDC application. |
 | <a name="output_sign_on"></a> [sign\_on](#output\_sign\_on) | The configurations for application sign-on. |

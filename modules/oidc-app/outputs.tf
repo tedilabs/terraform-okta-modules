@@ -31,6 +31,27 @@ output "enabled" {
 #   )
 # }
 
+output "profile_mapping" {
+  description = "The Okta user to application profile mapping, or null when unmanaged."
+  value = one([
+    for mapping in okta_profile_mapping.this :
+    {
+      exclusive_attribute_management_enabled = mapping.delete_when_absent
+      always_apply                           = mapping.always_apply
+      attributes = tomap({
+        for attribute in mapping.mappings :
+        attribute.id => {
+          expression = attribute.expression
+          apply_on = {
+            for k, v in local.profile_mapping_apply_on :
+            v => k
+          }[attribute.push_status]
+        }
+      })
+    }
+  ])
+}
+
 output "grant_types" {
   description = "The OAuth 2.0 grant types supported by the OIDC application."
   value       = okta_app_oauth.this.grant_types
